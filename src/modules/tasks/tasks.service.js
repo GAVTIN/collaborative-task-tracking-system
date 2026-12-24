@@ -4,7 +4,6 @@ import { removeStoredFiles } from '../../utils/files.js';
 import { buildMeta, toLimitOffset } from '../../utils/pagination.js';
 import { buildSet, escapeLike } from '../../utils/sql.js';
 import { nowIso } from '../../utils/time.js';
-import { generateTaskDescription } from '../ai/ai.service.js';
 import { notify, notifyMany } from '../notifications/notifications.service.js';
 import { isTeamMember, requireMember } from '../teams/teams.service.js';
 
@@ -201,18 +200,12 @@ function assertValidAssignee({ teamId, assigneeId, ownerId }) {
   }
 }
 
-export async function createTask(user, input) {
+export function createTask(user, input) {
   const teamId = input.teamId ?? null;
   const assigneeId = input.assigneeId ?? null;
 
   if (teamId !== null) requireMember(teamId, user.id); // 404 if it is not one of the user's teams
   assertValidAssignee({ teamId, assigneeId, ownerId: user.id });
-
-  // Optional AI assist: an explicit description always wins over generation.
-  let description = input.description ?? '';
-  if (input.generateDescription && !description) {
-    ({ description } = await generateTaskDescription({ title: input.title }));
-  }
 
   const status = input.status ?? 'open';
   const { lastInsertRowid } = prepare(
@@ -220,7 +213,7 @@ export async function createTask(user, input) {
      VALUES (@title, @description, @status, @priority, @dueDate, @teamId, @createdBy, @assigneeId, @completedAt)`
   ).run({
     title: input.title,
-    description,
+    description: input.description ?? '',
     status,
     priority: input.priority ?? 'medium',
     dueDate: input.dueDate ?? null,

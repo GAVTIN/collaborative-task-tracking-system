@@ -28,10 +28,3 @@ export const authLimiter = createLimiter(
   config.rateLimit.auth,
   'Too many authentication attempts, please try again later'
 );
-
-/** AI calls cost money, so they are limited per authenticated user rather than per IP. */
-export const aiLimiter = createLimiter(
-  config.rateLimit.ai,
-  'AI request limit reached, please wait a minute and try again',
-  (req) => `user:${req.user.id}`
-);

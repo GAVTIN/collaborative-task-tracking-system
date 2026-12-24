@@ -10,6 +10,21 @@ describe('application plumbing', () => {
     assert.equal(res.body.status, 'ok');
   });
 
+  it('serves the dashboard and its static assets from the app origin', async () => {
+    const page = await request(app).get('/');
+    assert.equal(page.status, 200);
+    assert.match(page.headers['content-type'], /text\/html/);
+    assert.match(page.text, /Taskflow/);
+
+    const styles = await request(app).get('/styles.css');
+    assert.equal(styles.status, 200);
+    assert.match(styles.headers['content-type'], /text\/css/);
+
+    const script = await request(app).get('/app.js');
+    assert.equal(script.status, 200);
+    assert.match(script.headers['content-type'], /javascript/);
+  });
+
   it('returns a JSON 404 envelope for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
     assert.equal(res.status, 404);

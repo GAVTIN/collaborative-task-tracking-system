@@ -92,19 +92,10 @@ const config = {
     ]),
   },
 
-  ai: {
-    /** 'auto' (Anthropic when a key exists, otherwise the offline mock), 'anthropic' or 'mock'. */
-    provider: (process.env.AI_PROVIDER || 'auto').toLowerCase(),
-    anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-    model: process.env.AI_MODEL || 'claude-haiku-5-5',
-    timeoutMs: int('AI_TIMEOUT_MS', 20_000),
-  },
-
   rateLimit: {
     enabled: !isTest && process.env.RATE_LIMIT_ENABLED !== 'false',
     general: { windowMs: 15 * 60 * 1000, limit: int('RATE_LIMIT_GENERAL', 600) },
     auth: { windowMs: 15 * 60 * 1000, limit: int('RATE_LIMIT_AUTH', 20) },
-    ai: { windowMs: 60 * 1000, limit: int('RATE_LIMIT_AI', 10) },
   },
 };
 

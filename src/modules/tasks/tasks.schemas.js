@@ -58,8 +58,6 @@ export const createTaskBody = z.object({
   dueDate: fields.dueDate.optional(),
   teamId: bodyId.optional(),
   assigneeId: fields.assigneeId.optional(),
-  /** When true and no description is supplied, the AI drafts one from the title. */
-  generateDescription: z.boolean().optional(),
 });
 
 /** Partial update. `teamId` is intentionally absent: a task cannot be moved between teams. */

@@ -1,13 +1,12 @@
-# Task Tracker API
+# Task Tracker
 
-A backend for a collaborative task tracking and management application, built with **Node.js, Express and SQLite**.
-Users register, create tasks, organise themselves into teams, assign work to teammates, discuss tasks in comments,
-attach files, and receive **real-time notifications**. An optional **generative-AI** feature drafts task descriptions and
-summarises discussion threads.
+A full-stack collaborative task tracking application built with **Node.js, Express and SQLite**. A responsive web dashboard
+lets users sign in, organise tasks across personal and team spaces, and track work through to completion. The REST API also
+supports comments, file attachments, and **real-time notifications**.
 
-- 100% of the brief's required features, plus both optional extensions (real-time notifications, AI assist)
-- 93 automated tests covering every user story, authorisation rules and security edge cases
-- Runs with **zero external services**: no database server to install, no API key required
+- 100% of the brief's required features, plus the optional real-time notifications extension
+- 88 automated tests covering every user story, authorisation rules and security edge cases
+- Runs with **zero external services**: no database server or third-party API service to configure
 
 > **Contents**
 > [1. Features](#1-features-mapped-to-the-brief) ·
@@ -20,14 +19,13 @@ summarises discussion threads.
 > [8. Authorisation](#8-authorisation-who-can-do-what) ·
 > [9. API reference](#9-api-reference) ·
 > [10. Real-time notifications](#10-real-time-notifications-sse) ·
-> [11. Generative AI](#11-generative-ai-assist) ·
-> [12. Validation and errors](#12-validation-and-error-handling) ·
-> [13. Security](#13-security-measures) ·
-> [14. Testing](#14-testing) ·
-> [15. Design decisions](#15-design-decisions-and-trade-offs) ·
-> [16. Limitations](#16-known-limitations-and-next-steps) ·
-> [17. Publishing to GitHub](#17-publishing-to-github) ·
-> [18. Troubleshooting](#18-troubleshooting)
+> [11. Validation and errors](#11-validation-and-error-handling) ·
+> [12. Security](#12-security-measures) ·
+> [13. Testing](#13-testing) ·
+> [14. Design decisions](#14-design-decisions-and-trade-offs) ·
+> [15. Limitations](#15-known-limitations-and-next-steps) ·
+> [16. Publishing to GitHub](#16-publishing-to-github) ·
+> [17. Troubleshooting](#17-troubleshooting)
 
 ---
 
@@ -48,9 +46,8 @@ summarises discussion threads.
 | 11 | Create a team and invite members | `POST /api/teams`, `POST /api/teams/:id/invites`, `POST /api/invites/:token/accept` |
 | 12 | Securely log out | `POST /api/auth/logout` (the token is revoked server-side) |
 | 13 | *(optional)* Real-time notifications | Server-Sent Events at `GET /api/notifications/stream`, plus a persistent inbox |
-| 14 | *(optional)* Generative AI | `POST /api/ai/task-description`, `POST /api/ai/tasks/:id/summary`, `generateDescription` on task create |
 
-Beyond the brief: sorting and pagination, priorities and overdue detection, team roles (owner / admin / member),
+Beyond the brief: a responsive task dashboard, sorting and pagination, priorities and overdue detection, team roles (owner / admin / member),
 invitation lifecycle (pending / accepted / declined / revoked / expired), password change that signs out other
 devices, per-route rate limiting, graceful shutdown, and a health endpoint.
 
@@ -73,12 +70,17 @@ cp .env.example .env
 # 3. (Optional) load demo data: 3 users, 1 team, 6 tasks, comments
 npm run seed
 
-# 4. Start the server
+# 4. Start the app
 npm start            # or: npm run dev   (auto-restarts when you edit a file)
 ```
 
-The API is now at **http://localhost:3000**. Check it: `curl http://localhost:3000/health`.
+Open the dashboard at **http://localhost:3000**. The REST API is available under `/api`; check the server with
+`curl http://localhost:3000/health`.
 The database file (`data/task-tracker.db`) and its tables are created automatically on first start.
+
+![Taskflow dashboard connected to a locally running API](docs/screenshots/local-dashboard.png)
+
+The screenshot shows the signed-in dashboard using the demo workspace.
 
 **Demo accounts** (after `npm run seed`, password for all is `Password123`):
 `alice@example.com` (owner of the "Website Relaunch" team), `bob@example.com`, `carol@example.com`.
@@ -130,8 +132,6 @@ start-up, and exported as one object. Copy [`.env.example`](.env.example) to `.e
 | `INVITE_TTL_DAYS` | `7` | How long a team invitation stays valid |
 | `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the app |
-| `AI_PROVIDER` | `auto` | `auto`, `anthropic` or `mock` (see [section 11](#11-generative-ai-assist)) |
-| `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS` | unset, `claude-haiku-5-5`, `20000` | Only needed for real AI output |
 | `RATE_LIMIT_*` | see `.env.example` | Request limits; `RATE_LIMIT_ENABLED=false` disables them |
 
 If `JWT_SECRET` is missing in development the app generates a random one and warns you: it works, but every restart
@@ -142,7 +142,7 @@ logs everybody out. In production it refuses to start without one.
 ## 4. Project structure
 
 ```
-task-tracker-api/
+collaborative-task-tracking-system/
 ├── src/
 │   ├── server.js              # process entry: migrate DB, open port, graceful shutdown
 │   ├── app.js                 # builds the Express app (separate from server.js so tests can import it)
@@ -156,7 +156,7 @@ task-tracker-api/
 │   │   ├── auth.js            # verifies the bearer token, sets req.user
 │   │   ├── validate.js        # zod validation for params / query / body
 │   │   ├── error-handler.js   # the single place errors become HTTP responses
-│   │   ├── rate-limit.js      # general, auth and per-user AI limiters
+│   │   ├── rate-limit.js      # general and authentication limiters
 │   │   └── upload.js          # multer: safe single-file uploads
 │   ├── modules/               # one folder per feature: routes -> service -> database
 │   │   ├── auth/              # register, login, logout, password hashing, JWT helpers
@@ -165,9 +165,12 @@ task-tracker-api/
 │   │   ├── tasks/             # CRUD, filtering, sorting, searching, assignment
 │   │   ├── comments/          # task discussion threads
 │   │   ├── attachments/       # file upload / download / delete
-│   │   ├── notifications/     # inbox, SSE hub, stream tickets
-│   │   └── ai/                # description generation and summaries
+│   │   └── notifications/     # inbox, SSE hub, stream tickets
 │   └── utils/                 # HttpError, pagination, SQL helpers, shared zod schemas, file helpers
+├── public/                    # responsive dashboard (HTML, CSS and browser JavaScript)
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── tests/                     # node:test + supertest, one file per feature area
 ├── scripts/                   # migrate.js, seed.js
 ├── docs/requests.http         # every endpoint, ready to click in VS Code
@@ -392,7 +395,7 @@ become unassigned.
 
 Status codes: `200` OK · `201` created (with a `Location` header) · `204` no content · `400` malformed JSON · `401` not
 authenticated · `403` forbidden · `404` not found · `409` conflict · `413` too large · `415` unsupported file type · `422` validation
-failed · `429` rate limited · `5xx` server / AI-provider problems.
+failed · `429` rate limited · `5xx` server errors.
 
 ### Authentication
 
@@ -435,7 +438,7 @@ used by the e-mail they were issued to, and can only be answered once.
 
 | Method & path | Notes |
 |---------------|-------|
-| `POST /tasks` | `{ title, description?, dueDate?, priority?, status?, teamId?, assigneeId?, generateDescription? }` |
+| `POST /tasks` | `{ title, description?, dueDate?, priority?, status?, teamId?, assigneeId? }` |
 | `GET /tasks` | filter / search / sort / paginate, see below |
 | `GET /tasks/:taskId` | one task |
 | `PATCH /tasks/:taskId` | any of `{ title, description, status, priority, dueDate, assigneeId }` |
@@ -497,7 +500,7 @@ curl -X POST http://localhost:3000/api/tasks/3/attachments \
 ```
 
 Allowed extensions: png, jpg, jpeg, gif, webp, pdf, txt, md, csv, json, doc(x), xls(x), ppt(x), zip. Maximum 5 MB
-(configurable). See [section 13](#13-security-measures) for how uploads are made safe.
+(configurable). See [section 12](#12-security-measures) for how uploads are made safe.
 
 ### Notifications
 
@@ -522,13 +525,6 @@ Allowed extensions: png, jpg, jpeg, gif, webp, pdf, txt, md, csv, json, doc(x), 
 | Invitation accepted | the inviter |
 
 Nobody is ever notified about their *own* action.
-
-### AI
-
-| Method & path | Notes |
-|---------------|-------|
-| `POST /ai/task-description` | `{ title, context? }` → `{ description, provider, model }` |
-| `POST /ai/tasks/:taskId/summary` | summary of a task and its comments → `{ summary, provider, model }` |
 
 ### Health
 
@@ -586,44 +582,7 @@ idle connections are not cut by proxies.
 
 ---
 
-## 11. Generative AI assist
-
-Two features, both optional:
-
-1. **Draft a description** from a title: `POST /api/ai/task-description`, or add `"generateDescription": true` when creating a task
-   without a description. A description you write yourself is never overwritten.
-2. **Summarise a task and its discussion**: `POST /api/ai/tasks/:taskId/summary` (status, decisions, open questions, next steps).
-
-**Providers.** The code talks to one small interface with two implementations:
-
-| `AI_PROVIDER` | Behaviour |
-|---------------|-----------|
-| `auto` (default) | Use Anthropic's Claude if `ANTHROPIC_API_KEY` is set, otherwise the offline template |
-| `anthropic` | Always use Claude; returns `503 AI_NOT_CONFIGURED` if no key |
-| `mock` | Deterministic offline template: no network, no cost, used by the test suite |
-
-So the project demonstrates the feature end to end with **no API key**. To get real generated text, put your key in `.env`:
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-AI_PROVIDER=auto
-```
-
-The Anthropic provider calls the Messages API with plain `fetch` (no SDK dependency), has a 20 s timeout, maps upstream failures to
-`502` / `504` without leaking the provider's response, and never logs the key.
-
-> ⚠️ **Honesty note:** the offline `mock` provider is covered by automated tests. The live Anthropic call was written against the
-> documented Messages API but **was not exercised against the real service** while building this project (no API key was available).
-> Try it with your own key and check the `provider` field in the response says `anthropic`. If your account uses a different model
-> name, set `AI_MODEL`.
-
-**Cost and abuse controls.** AI endpoints are rate-limited **per user** (10 / minute by default), summaries send at most the 50 most
-recent comments (each truncated to 500 characters), and user text is passed to the model as JSON *data* with a system prompt that tells
-it not to follow instructions found inside it. The model has no tools, and its output goes only to the user who asked.
-
----
-
-## 12. Validation and error handling
+## 11. Validation and error handling
 
 **Validation** uses [zod](https://zod.dev). Each route declares schemas for `params`, `query` and `body`; the `validate` middleware parses
 them, coerces types (`"42"` → `42` in URLs), trims strings, applies defaults, and reports **all** problems at once:
@@ -644,7 +603,7 @@ upload-limit violations and database constraint races each map to a proper 4xx.
 
 ---
 
-## 13. Security measures
+## 12. Security measures
 
 | Threat | Mitigation |
 |--------|-----------|
@@ -657,7 +616,7 @@ upload-limit violations and database constraint races each map to a proper 4xx.
 | Broken access control | One central rule per resource, enforced in services, and tested for outsiders on every resource type |
 | Malicious uploads | Extension allow-list (no `.html` / `.svg` / `.js`), size limit enforced while streaming, **random server-side file names** (no path traversal), downloads forced as attachments with `X-Content-Type-Options: nosniff`, access check **before** any byte is written, orphan files cleaned up on failure |
 | XSS / clickjacking / sniffing | `helmet` security headers; the API only returns JSON or forced-download files |
-| Abuse and DoS | Per-IP general limit, per-user AI limit, 100 kB JSON body limit, 5 MB upload limit |
+| Abuse and DoS | Per-IP general and authentication limits, 100 kB JSON body limit, 5 MB upload limit |
 | Information leaks | Generic 500s, no `X-Powered-By`, no stack traces, `password_hash` is never selected into API responses |
 | SSE token exposure | Long-lived JWT never goes in a URL; one-time 30-second tickets instead |
 | Misconfiguration | The app refuses to start in production without a strong `JWT_SECRET` |
@@ -667,15 +626,15 @@ or Caddy) and set `TRUST_PROXY=1`; restrict `CORS_ORIGINS`; back up `data/` and 
 
 ---
 
-## 14. Testing
+## 13. Testing
 
 ```bash
 npm test
 ```
 
-93 tests in `tests/`, using Node's built-in test runner and [supertest](https://github.com/ladjs/supertest). Every file starts a fresh
-**in-memory database** and temporary upload folder, uses the offline AI provider and needs no network, so the suite is fast (a few seconds)
-and safe to run anywhere. Tests drive the real HTTP API, so they exercise routing, validation, authentication, services and SQL together.
+88 tests in `tests/`, using Node's built-in test runner and [supertest](https://github.com/ladjs/supertest). Every file starts a fresh
+**in-memory database** and temporary upload folder, and needs no network, so the suite is fast (a few seconds) and safe to run anywhere.
+Tests drive the real HTTP API, so they exercise routing, validation, authentication, services and SQL together.
 
 | File | Covers |
 |------|--------|
@@ -685,7 +644,6 @@ and safe to run anywhere. Tests drive the real HTTP API, so they exercise routin
 | `tasks.test.js` | create / update / complete / delete, visibility, assignment rules, every filter, search wildcards, SQL-injection attempts, sorting, pagination |
 | `collaboration.test.js` | comments (permissions, moderation) and attachments (byte-exact download, random names, type and size rejection, no writes for outsiders, disk cleanup) |
 | `notifications.test.js` | inbox, read state, **live SSE streaming over a real socket**, ticket auth, `Last-Event-ID` replay, delivery isolation, unsubscribe on disconnect |
-| `ai.test.js` | description generation, no overwrite of user text, summaries, access control |
 
 Writing these tests found one real bug during development: JavaScript's `Date.parse` silently rolls impossible dates forward
 (`2030-02-31` became March 3), so the API would have stored a due date the user never typed. The validator now checks the calendar
@@ -693,7 +651,7 @@ explicitly, with tests for it.
 
 ---
 
-## 15. Design decisions and trade-offs
+## 14. Design decisions and trade-offs
 
 **SQLite instead of PostgreSQL or MongoDB.** The brief says "a chosen database system". SQLite means a reviewer can clone, `npm install`
 and run, with nothing else to install, while still being a real relational database with transactions, foreign keys and indexes. It runs
@@ -720,7 +678,7 @@ HTTP plumbing, and the error format cannot drift between endpoints.
 
 ---
 
-## 16. Known limitations and next steps
+## 15. Known limitations and next steps
 
 Being upfront about what this version does **not** do:
 
@@ -731,7 +689,6 @@ Being upfront about what this version does **not** do:
   There is no virus scanning.
 - **No account deletion or e-mail change / verification / password-reset flows.** They were outside the brief.
 - **Attachment content is not inspected.** Only the file extension is checked, so a renamed file would pass; this is mitigated by forced-download headers.
-- **Live Anthropic calls are untested** (see the note in [section 11](#11-generative-ai-assist)).
 - **Search is `LIKE`-based.** Fine for thousands of tasks per user; for large datasets, add SQLite FTS5 or PostgreSQL full-text search.
 - **Not load-tested.**
 
@@ -739,7 +696,7 @@ Natural extensions: task labels, subtasks, @mentions in comments, activity histo
 
 ---
 
-## 17. Publishing to GitHub
+## 16. Publishing to GitHub
 
 The brief requires a **public** repository. This project already contains a git history. From the project folder:
 
@@ -759,7 +716,7 @@ is in any file. In the repository's *Settings → General → Danger Zone* confi
 
 ---
 
-## 18. Troubleshooting
+## 17. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
@@ -769,7 +726,6 @@ is in any file. In the repository's *Settings → General → Danger Zone* confi
 | Everyone is logged out after each restart | You have no `JWT_SECRET` set in development (a random one is generated every run). Set it in `.env` |
 | `EADDRINUSE` | Port 3000 is taken: set `PORT=3001` in `.env` |
 | `429 RATE_LIMITED` while experimenting | Limits are per IP; raise `RATE_LIMIT_AUTH` or set `RATE_LIMIT_ENABLED=false` in development |
-| `503 AI_NOT_CONFIGURED` | `AI_PROVIDER=anthropic` but no `ANTHROPIC_API_KEY`; use `auto` or `mock` |
 | SSE stream seems to "hang" behind nginx | Disable proxy buffering for that route (`proxy_buffering off;`); the API already sends `X-Accel-Buffering: no` |
 | Reset all data | Stop the server and delete the `data/` folder (and `uploads/`) |
 

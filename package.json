@@ -1,7 +1,7 @@
 {
   "name": "task-tracker-api",
   "version": "1.0.0",
-  "description": "Collaborative task tracking and management REST API (Express, SQLite, JWT, SSE, optional generative AI)",
+  "description": "Full-stack collaborative task tracking application (Express, SQLite, JWT, SSE)",
   "type": "module",
   "main": "src/server.js",
   "private": true,

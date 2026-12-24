@@ -194,16 +194,6 @@ Content-Type: application/json
 
 @taskId = {{createTeamTask.response.body.data.id}}
 
-### Create a task and let the AI draft the description  (user story 14)
-POST {{baseUrl}}/tasks
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "title": "Migrate billing to Stripe",
-  "generateDescription": true
-}
-
 ### One task
 GET {{baseUrl}}/tasks/{{taskId}}
 Authorization: Bearer {{token}}
@@ -355,26 +345,7 @@ Authorization: Bearer {{bobToken}}
 
 
 ### ----------------------------------------------------------------------------
-### 8. GENERATIVE AI  (user story 14) - works offline with the built-in template provider
-### ----------------------------------------------------------------------------
-
-### Draft a description from a title
-POST {{baseUrl}}/ai/task-description
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "title": "Add dark mode to the dashboard",
-  "context": "Users have asked for it in three support tickets."
-}
-
-### Summarise a task and its comments
-POST {{baseUrl}}/ai/tasks/{{taskId}}/summary
-Authorization: Bearer {{token}}
-
-
-### ----------------------------------------------------------------------------
-### 9. LOGOUT  (user story 12) and HEALTH
+### 8. LOGOUT  (user story 12) and HEALTH
 ### ----------------------------------------------------------------------------
 
 ### Log out: this token stops working immediately (the next call with it returns 401 TOKEN_REVOKED)

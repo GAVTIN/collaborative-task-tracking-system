@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import path from 'node:path';
 import config from './config/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { generalLimiter } from './middleware/rate-limit.js';
@@ -31,6 +32,7 @@ export function createApp() {
     res.json({ status: 'ok', uptimeSeconds: Math.round(process.uptime()) });
   });
 
+  app.use(express.static(path.join(config.root, 'public')));
   app.use('/api', generalLimiter, routes);
 
   app.use(notFoundHandler);

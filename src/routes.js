@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { authenticate } from './middleware/auth.js';
-import aiRoutes from './modules/ai/ai.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import inviteRoutes from './modules/teams/invites.routes.js';
@@ -19,7 +18,6 @@ router.use('/users', authenticate, userRoutes);
 router.use('/teams', authenticate, teamRoutes);
 router.use('/invites', authenticate, inviteRoutes);
 router.use('/tasks', authenticate, taskRoutes); // includes nested /comments and /attachments
-router.use('/ai', authenticate, aiRoutes);
 router.use('/notifications', notificationRoutes); // authenticates per route (the SSE stream also accepts tickets)
 
 export default router;

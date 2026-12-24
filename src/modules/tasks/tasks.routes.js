@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { aiLimiter } from '../../middleware/rate-limit.js';
 import { validate } from '../../middleware/validate.js';
 import attachmentRoutes from '../attachments/attachments.routes.js';
 import commentRoutes from '../comments/comments.routes.js';
@@ -9,12 +8,9 @@ import * as tasks from './tasks.service.js';
 // Mounted behind `authenticate` (see src/routes.js).
 const router = Router();
 
-// AI-assisted creation costs money, so it shares the per-user AI rate limit; plain creation is unaffected.
-const limitAiAssist = (req, res, next) => (req.valid.body.generateDescription ? aiLimiter(req, res, next) : next());
-
-// POST /api/tasks - create a task (user story 4); optional `generateDescription: true` (user story 14)
-router.post('/', validate({ body: createTaskBody }), limitAiAssist, async (req, res) => {
-  const task = await tasks.createTask(req.user, req.valid.body);
+// POST /api/tasks - create a task (user story 4)
+router.post('/', validate({ body: createTaskBody }), (req, res) => {
+  const task = tasks.createTask(req.user, req.valid.body);
   res.status(201).location(`/api/tasks/${task.id}`).json({ data: task });
 });
 
